@@ -1,30 +1,32 @@
 from functools import partial
 
+import django
 from daphne.testing import DaphneProcess
+from django.apps import apps
 from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
-from django.db.backends.base.creation import TEST_DATABASE_PREFIX
 from django.test.testcases import TransactionTestCase
 from django.test.utils import modify_settings
 
 from channels.routing import get_default_application
 
 
-def make_application(*, static_wrapper):
-    # Module-level function for pickle-ability
+def make_application(*, static_wrapper, setup_database):
+    # Module-level function for pickle-ability.
+    # Use the test database during app initialization in a fresh process.
+    if not apps.ready:
+        setup_database()
+        django.setup()
     application = get_default_application()
     if static_wrapper is not None:
         application = static_wrapper(application)
     return application
 
 
-def set_database_connection():
+def set_database_connection(test_db_name):
     from django.conf import settings
 
-    test_db_name = settings.DATABASES["default"]["TEST"]["NAME"]
-    if not test_db_name:
-        test_db_name = TEST_DATABASE_PREFIX + settings.DATABASES["default"]["NAME"]
     settings.DATABASES["default"]["NAME"] = test_db_name
 
 
@@ -64,14 +66,18 @@ class ChannelsLiveServerTestCase(TransactionTestCase):
         )
         cls._live_server_modified_settings.enable()
 
+        setup_database = partial(
+            set_database_connection, connections["default"].settings_dict["NAME"]
+        )
         get_application = partial(
             make_application,
             static_wrapper=cls.static_wrapper if cls.serve_static else None,
+            setup_database=setup_database,
         )
         cls._server_process = cls.ProtocolServerProcess(
             cls.host,
             get_application,
-            setup=set_database_connection,
+            setup=setup_database,
         )
         cls._server_process.start()
         while True:
