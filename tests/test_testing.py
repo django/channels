@@ -1,4 +1,6 @@
 import asyncio
+import subprocess
+import sys
 from urllib.parse import unquote
 
 import pytest
@@ -8,6 +10,28 @@ from channels.consumer import AsyncConsumer
 from channels.generic.websocket import WebsocketConsumer
 from channels.routing import URLRouter
 from channels.testing import HttpCommunicator, WebsocketCommunicator
+
+
+def test_make_application_in_fresh_process():
+    # A spawned live-server process has settings but no populated app registry.
+    script = """
+from functools import partial
+from django.conf import settings
+
+from channels.testing.live import make_application, set_database_connection
+
+settings.ASGI_APPLICATION = (
+    "tests.sample_project.sampleapp.consumers.LiveMessageConsumer"
+)
+setup_database = partial(set_database_connection, "test_live_server.sqlite3")
+application = make_application(static_wrapper=None, setup_database=setup_database)
+assert application.__name__ == "LiveMessageConsumer"
+assert settings.DATABASES["default"]["NAME"] == "test_live_server.sqlite3"
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
 
 
 class SimpleHttpApp(AsyncConsumer):
