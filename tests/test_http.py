@@ -133,15 +133,8 @@ async def test_session_saves():
     """
 
     class SimpleHttpApp(AsyncConsumer):
-        @database_sync_to_async
-        def set_fav_color(self):
-            self.scope["session"]["fav_color"] = "blue"
-
         async def http_request(self, event):
-            if django.VERSION >= (5, 1):
-                await self.scope["session"].aset("fav_color", "blue")
-            else:
-                await self.set_fav_color()
+            await self.scope["session"].aset("fav_color", "blue")
             await self.send(
                 {"type": "http.response.start", "status": 200, "headers": []}
             )
@@ -161,10 +154,7 @@ async def test_session_saves():
 
     SessionStore = import_module(settings.SESSION_ENGINE).SessionStore
     session = SessionStore(session_key=session_key)
-    if django.VERSION >= (5, 1):
-        session_fav_color = await session.aget("fav_color")
-    else:
-        session_fav_color = await database_sync_to_async(session.get)("fav_color")
+    session_fav_color = await session.aget("fav_color")
 
     assert session_fav_color == "blue"
 

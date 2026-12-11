@@ -2,7 +2,6 @@ import datetime
 import time
 from importlib import import_module
 
-import django
 from django.conf import settings
 from django.contrib.sessions.backends.base import UpdateError
 from django.core.exceptions import SuspiciousOperation
@@ -12,8 +11,6 @@ from django.utils import timezone
 from django.utils.encoding import force_str
 from django.utils.functional import LazyObject
 from django.utils.http import http_date
-
-from channels.db import database_sync_to_async
 
 
 class CookieMiddleware:
@@ -225,10 +222,7 @@ class InstanceSessionWrapper:
         Saves the current session.
         """
         try:
-            if django.VERSION >= (5, 1):
-                await self.scope["session"].asave()
-            else:
-                await database_sync_to_async(self.scope["session"].save)()
+            await self.scope["session"].asave()
         except UpdateError:
             raise SuspiciousOperation(
                 "The request's session was deleted before the "
