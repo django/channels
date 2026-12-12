@@ -29,8 +29,11 @@ class OriginValidator:
                 try:
                     # Set ResultParse
                     parsed_origin = urlparse(header_value.decode("latin1"))
-                except UnicodeDecodeError:
-                    pass
+                except (UnicodeDecodeError, ValueError):
+                    # Malformed Origin headers (e.g. an invalid IPv6
+                    # literal) are treated as no origin, so the
+                    # connection is denied below instead of raising.
+                    parsed_origin = None
         # Check to see if the origin header is valid
         if self.valid_origin(parsed_origin):
             # Pass control to the application
@@ -95,7 +98,15 @@ class OriginValidator:
             return False
 
         # Get ResultParse object
-        parsed_pattern = urlparse(pattern.lower())
+        try:
+            parsed_pattern = urlparse(pattern.lower())
+            # Accessing .port raises ValueError for a malformed port
+            # (non-numeric or out of range) in either the origin or
+            # the pattern; such an origin must be denied, not raise.
+            parsed_origin.port
+            parsed_pattern.port
+        except ValueError:
+            return False
         if parsed_origin.hostname is None:
             return False
         if not parsed_pattern.scheme:

@@ -91,3 +91,31 @@ async def test_origin_validator():
     connected, _ = await communicator.connect()
     assert not connected
     await communicator.disconnect()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "allowed_origins,origin",
+    [
+        (["http://allowed-domain.com"], b"http://allowed-domain.com:99999"),
+        (["http://allowed-domain.com"], b"http://allowed-domain.com:abc"),
+        (["allowed-domain.com"], b"http://allowed-domain.com:99999"),
+        (["allowed-domain.com"], b"http://[::1"),
+        ([".allowed-domain.com"], b"http://[::1"),
+    ],
+)
+async def test_origin_validator_denies_malformed_origin(allowed_origins, origin):
+    """
+    Malformed Origin headers must be denied, not raise ValueError
+    out of OriginValidator (invalid ports are only raised when
+    .port is accessed, and urlparse itself raises for an invalid
+    IPv6 literal).
+    """
+    application = OriginValidator(AsyncWebsocketConsumer(), allowed_origins)
+    communicator = WebsocketCommunicator(
+        application, "/", headers=[(b"origin", origin)]
+    )
+    connected, _ = await communicator.connect()
+    assert not connected
+    await communicator.disconnect()
