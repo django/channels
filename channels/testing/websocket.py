@@ -1,5 +1,5 @@
 import json
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlsplit
 
 from channels.testing.application import ApplicationCommunicator
 
@@ -17,7 +17,7 @@ class WebsocketCommunicator(ApplicationCommunicator):
     ):
         if not isinstance(path, str):
             raise TypeError("Expected str, got {}".format(type(path)))
-        parsed = urlparse(path)
+        parsed = urlsplit(path)
         self.scope = {
             "type": "websocket",
             "path": unquote(parsed.path),
