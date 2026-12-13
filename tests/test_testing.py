@@ -196,3 +196,13 @@ async def test_connection_scope(path):
     connected, _ = await communicator.connect()
     assert connected
     await communicator.disconnect()
+
+
+def test_communicators_preserve_semicolons_in_path():
+    url = "/rooms/blue%20room;version=2?next=a%3Bb"
+    for communicator in (
+        HttpCommunicator(SimpleHttpApp(), "GET", url),
+        WebsocketCommunicator(SimpleWebsocketApp(), url),
+    ):
+        assert communicator.scope["path"] == "/rooms/blue room;version=2"
+        assert communicator.scope["query_string"] == b"next=a%3Bb"
