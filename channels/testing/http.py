@@ -1,4 +1,4 @@
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlsplit
 
 from channels.testing.application import ApplicationCommunicator
 
@@ -15,7 +15,7 @@ class HttpCommunicator(ApplicationCommunicator):
     """
 
     def __init__(self, application, method, path, body=b"", headers=None):
-        parsed = urlparse(path)
+        parsed = urlsplit(path)
         self.scope = {
             "type": "http",
             "http_version": "1.1",
