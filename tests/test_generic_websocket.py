@@ -12,6 +12,35 @@ from channels.sessions import SessionMiddlewareStack
 from channels.testing import WebsocketCommunicator
 
 
+@pytest.mark.parametrize("async_consumer", [False, True])
+@pytest.mark.parametrize(
+    "disconnect_message, expected_code",
+    [
+        ({"type": "websocket.disconnect"}, 1005),
+        ({"type": "websocket.disconnect", "code": 1001}, 1001),
+    ],
+)
+@pytest.mark.asyncio
+async def test_websocket_disconnect_code(async_consumer, disconnect_message, expected_code):
+    codes = []
+
+    class TestConsumer(WebsocketConsumer):
+        def disconnect(self, code):
+            codes.append(code)
+
+    class AsyncTestConsumer(AsyncWebsocketConsumer):
+        async def disconnect(self, code):
+            codes.append(code)
+
+    app = AsyncTestConsumer() if async_consumer else TestConsumer()
+    communicator = WebsocketCommunicator(app, "/testws/")
+    connected, _ = await communicator.connect()
+    assert connected
+    await communicator.send_input(disconnect_message)
+    await communicator.wait()
+    assert codes == [expected_code]
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_websocket_consumer():
