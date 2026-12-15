@@ -21,7 +21,9 @@ from channels.testing import WebsocketCommunicator
     ],
 )
 @pytest.mark.asyncio
-async def test_websocket_disconnect_code(async_consumer, disconnect_message, expected_code):
+async def test_websocket_disconnect_code(
+    async_consumer, disconnect_message, expected_code
+):
     codes = []
 
     class TestConsumer(WebsocketConsumer):
