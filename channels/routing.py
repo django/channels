@@ -96,9 +96,10 @@ class URLRouter:
 
         if "path_remaining" not in scope:
             # We are the outermost URLRouter, so handle root_path if present.
-            root_path = scope.get("root_path", "")
-            if root_path and not path.startswith(root_path):
-                # If root_path is present, path must start with it.
+            root_path = scope.get("root_path", "").rstrip("/")
+            if root_path and path != root_path and not path.startswith(root_path + "/"):
+                # If root_path is present, path must start with it as a
+                # whole path segment.
                 raise ValueError("No route found for path %r." % path)
             path = path[len(root_path) :]
 
