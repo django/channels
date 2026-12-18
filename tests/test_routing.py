@@ -121,9 +121,29 @@ async def test_url_router():
         == 2
     )
 
+    # A trailing slash on root_path is ignored
+    assert (
+        await router(
+            {"type": "http", "path": "/root", "root_path": "/root/"}, None, None
+        )
+        == 1
+    )
+    assert (
+        await router(
+            {"type": "http", "path": "/root/foo/", "root_path": "/root/"}, None, None
+        )
+        == 2
+    )
+
     # Unmatched root_path in scope
     with pytest.raises(ValueError):
         await router({"type": "http", "path": "/", "root_path": "/root"}, None, None)
+
+    # root_path must match a whole path segment, not just a prefix
+    with pytest.raises(ValueError):
+        await router(
+            {"type": "http", "path": "/rootfoo/", "root_path": "/root"}, None, None
+        )
 
     # Invalid matches
     with pytest.raises(ValueError):
