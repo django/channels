@@ -24,6 +24,9 @@ These projects from the community are developed on top of Channels:
   These stubs provide type checking support for mypy, PyCharm, and other type checkers.
 * django-channels-more-than-present_,  is a Django app which adds "rooms" and presence notification capability.
 
+* channels-paymos_, an ASGI webhook consumer and real-time WebSocket event broadcaster for Paymos_
+  (HMAC-SHA256 dual-secret verification, RFC 9457 error handling, and channel-layer group fan-out).
+
 If you'd like to add your project, please submit a PR with a link and brief description.
 
 .. _Django-SIO: https://django-sio.readthedocs.io/en/latest/
@@ -45,3 +48,5 @@ If you'd like to add your project, please submit a PR with a link and brief desc
 .. _QueryStringSimpleJWTAuthTokenMiddleware: https://github.com/YegorDB/django-channels-auth-token-middlewares/tree/master/tutorial/drf#querystringsimplejwtauthtokenmiddleware
 .. _types-channels: https://pypi.org/project/types-channels/
 .. _Python typeshed project: https://github.com/python/typeshed
+.. _channels-paymos: https://github.com/Paymos-labs/channels-paymos
+.. _Paymos: https://paymos.io/
