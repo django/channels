@@ -35,6 +35,7 @@ class WebsocketConsumer(SyncConsumer):
             raise InvalidChannelLayerError(
                 "BACKEND is unconfigured or doesn't support groups"
             )
+        self._joined_groups = list(self.groups)
         try:
             self.connect()
         except AcceptConnection:
@@ -109,8 +110,21 @@ class WebsocketConsumer(SyncConsumer):
             raise InvalidChannelLayerError(
                 "BACKEND is unconfigured or doesn't support groups"
             )
+        self._joined_groups = []
         self.disconnect(message["code"])
         raise StopConsumer()
+
+    async def _cleanup_channel(self):
+        joined_groups = getattr(self, "_joined_groups", ())
+        if (
+            joined_groups
+            and self.channel_layer is not None
+            and hasattr(self, "channel_name")
+        ):
+            for group in joined_groups:
+                await self.channel_layer.group_discard(group, self.channel_name)
+            self._joined_groups = []
+        await super()._cleanup_channel()
 
     def disconnect(self, code):
         """
@@ -176,6 +190,7 @@ class AsyncWebsocketConsumer(AsyncConsumer):
             raise InvalidChannelLayerError(
                 "BACKEND is unconfigured or doesn't support groups"
             )
+        self._joined_groups = list(self.groups)
         try:
             await self.connect()
         except AcceptConnection:
@@ -247,9 +262,22 @@ class AsyncWebsocketConsumer(AsyncConsumer):
             raise InvalidChannelLayerError(
                 "BACKEND is unconfigured or doesn't support groups"
             )
+        self._joined_groups = []
         await self.disconnect(message["code"])
         await aclose_old_connections()
         raise StopConsumer()
+
+    async def _cleanup_channel(self):
+        joined_groups = getattr(self, "_joined_groups", ())
+        if (
+            joined_groups
+            and self.channel_layer is not None
+            and hasattr(self, "channel_name")
+        ):
+            for group in joined_groups:
+                await self.channel_layer.group_discard(group, self.channel_name)
+            self._joined_groups = []
+        await super()._cleanup_channel()
 
     async def disconnect(self, code):
         """

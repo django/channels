@@ -536,3 +536,77 @@ async def test_websocket_receive_with_none_text():
     assert response["text"] == "Received text: Hello, world!"
 
     await communicator.disconnect()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.asyncio
+async def test_async_websocket_consumer_cleans_unread_channel_on_disconnect():
+    """
+    Tests that unread messages queued in the channel layer and group memberships
+    are cleaned up when a consumer disconnects cleanly or abnormally.
+    """
+
+    class BurstConsumer(AsyncWebsocketConsumer):
+        async def connect(self):
+            await self.channel_layer.group_add("burst-room", self.channel_name)
+            await self.accept()
+
+        async def disconnect(self, code):
+            await self.channel_layer.group_discard("burst-room", self.channel_name)
+
+        async def burst_msg(self, event):
+            await self.send(text_data=event["text"])
+
+    channel_layers_setting = {
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    }
+    with override_settings(CHANNEL_LAYERS=channel_layers_setting):
+        app = BurstConsumer.as_asgi()
+        communicator = WebsocketCommunicator(app, "/burst/")
+        connected, _ = await communicator.connect()
+        assert connected
+
+        channel_layer = get_channel_layer()
+        for i in range(5):
+            await channel_layer.group_send(
+                "burst-room", {"type": "burst.msg", "text": f"msg-{i}"}
+            )
+
+        # Disconnect without draining all 5 messages
+        await communicator.disconnect()
+        assert channel_layer.channels == {}
+        assert channel_layer.groups == {}
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.asyncio
+async def test_async_websocket_consumer_cleans_groups_on_abnormal_exit():
+    """
+    Tests that declarative groups and channel queues are cleaned up even when
+    a consumer exits via an exception without receiving websocket.disconnect.
+    """
+
+    class CrashingSendConsumer(AsyncWebsocketConsumer):
+        groups = ["crash-room"]
+
+        async def crash_msg(self, event):
+            raise RuntimeError("simulated client disconnect during send")
+
+    channel_layers_setting = {
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    }
+    with override_settings(CHANNEL_LAYERS=channel_layers_setting):
+        app = CrashingSendConsumer.as_asgi()
+        communicator = WebsocketCommunicator(app, "/crash/")
+        connected, _ = await communicator.connect()
+        assert connected
+
+        channel_layer = get_channel_layer()
+        await channel_layer.group_send("crash-room", {"type": "crash.msg"})
+        await channel_layer.group_send("crash-room", {"type": "crash.msg"})
+
+        with pytest.raises(RuntimeError, match="simulated client disconnect"):
+            await communicator.wait()
+
+        assert channel_layer.channels == {}
+        assert channel_layer.groups == {}

@@ -78,8 +78,10 @@ class AsyncHttpConsumer(AsyncConsumer):
         if "body" in message:
             self.body.append(message["body"])
         if not message.get("more_body"):
+            body = b"".join(self.body)
+            self.body.clear()
             try:
-                await self.handle(b"".join(self.body))
+                await self.handle(body)
             finally:
                 await self.disconnect()
             raise StopConsumer()
