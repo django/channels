@@ -63,6 +63,17 @@ class AsyncConsumer:
         except StopConsumer:
             # Exit cleanly
             pass
+        finally:
+            await self._cleanup_channel()
+
+    async def _cleanup_channel(self):
+        """
+        Cleans up channel layer resources allocated to this consumer on exit.
+        """
+        if self.channel_layer is not None and hasattr(self, "channel_name"):
+            clean_channel = getattr(self.channel_layer, "clean_channel", None)
+            if callable(clean_channel):
+                await clean_channel(self.channel_name)
 
     async def dispatch(self, message):
         """

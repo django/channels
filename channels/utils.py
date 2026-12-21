@@ -29,7 +29,7 @@ def name_that_thing(thing):
     return repr(thing)
 
 
-async def await_many_dispatch(consumer_callables, dispatch):
+async def await_many_dispatch(consumer_callables, dispatch, cancel_callback=None):
     """
     Given a set of consumer callables, awaits on them all and passes results
     from them to the dispatch awaitable as they come in.
@@ -47,13 +47,31 @@ async def await_many_dispatch(consumer_callables, dispatch):
             for i, task in enumerate(tasks):
                 if task.done():
                     result = task.result()
-                    await dispatch(result)
+                    # Drop references to the completed task before dispatching so
+                    # large payloads are not retained while dispatch runs or idle.
+                    tasks[i] = None
+                    task = None
+                    try:
+                        await dispatch(result)
+                    finally:
+                        result = None
                     tasks[i] = asyncio.ensure_future(consumer_callables[i]())
+            task = None
     finally:
-        # Make sure we clean up tasks on exit
+        # Cancel all remaining tasks before awaiting them so no further reads occur
         for task in tasks:
-            task.cancel()
-            try:
-                await task
-            except asyncio.CancelledError:
-                pass
+            if task is not None:
+                task.cancel()
+        for task in tasks:
+            if task is not None:
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                except BaseException:
+                    # Do not mask the primary exit exception or skip cleanup of
+                    # subsequent tasks.
+                    pass
+        tasks.clear()
+        if cancel_callback is not None:
+            await cancel_callback()

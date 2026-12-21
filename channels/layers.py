@@ -198,6 +198,14 @@ class BaseChannelLayer:
             "new_channel() should be implemented in a channel layer"
         )
 
+    async def clean_channel(self, channel):
+        """
+        Clean up any resources associated with a channel when a consumer exits.
+        Subclasses may override this to drop buffered messages, unsubscribe from
+        brokers, or discard stale group memberships.
+        """
+        pass
+
     async def flush(self):
         raise NotImplementedError("flush() not implemented (flush extension)")
 
@@ -333,13 +341,22 @@ class InMemoryChannelLayer(BaseChannelLayer):
 
         # Group Expiration
         timeout = int(time.time()) - self.group_expiry
-        for channels in self.groups.values():
+        for group, channels in list(self.groups.items()):
             for name, timestamp in list(channels.items()):
                 # If join time is older than group_expiry
                 # end the group membership
                 if timestamp and timestamp < timeout:
                     # Delete from group
                     channels.pop(name, None)
+            if not channels:
+                self.groups.pop(group, None)
+
+    async def clean_channel(self, channel):
+        """
+        Removes a channel's pending message queue and discards it from all groups.
+        """
+        self.channels.pop(channel, None)
+        self._remove_from_groups(channel)
 
     # Flush extension
 
@@ -353,10 +370,13 @@ class InMemoryChannelLayer(BaseChannelLayer):
 
     def _remove_from_groups(self, channel):
         """
-        Removes a channel from all groups. Used when a message on it expires.
+        Removes a channel from all groups. Used when a message on it expires
+        or when a channel is cleaned up on consumer exit.
         """
-        for channels in self.groups.values():
+        for group, channels in list(self.groups.items()):
             channels.pop(channel, None)
+            if not channels:
+                self.groups.pop(group, None)
 
     # Groups extension
 
@@ -394,7 +414,7 @@ class InMemoryChannelLayer(BaseChannelLayer):
         # Send to each channel
         ops = []
         if group in self.groups:
-            for channel in self.groups[group].keys():
+            for channel in list(self.groups[group].keys()):
                 ops.append(asyncio.create_task(self.send(channel, message)))
         for send_result in asyncio.as_completed(ops):
             try:

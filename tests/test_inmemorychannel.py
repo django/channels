@@ -190,3 +190,37 @@ async def test_expiry_multi():
 
     # Channel should be cleaned up.
     assert len(channel_layer.channels) == 0
+
+
+@pytest.mark.asyncio
+async def test_clean_channel_drops_unread_messages_and_groups(channel_layer):
+    """
+    Tests that clean_channel removes unread queued messages and discards
+    the channel from all groups (also removing empty group entries).
+    """
+    channel = await channel_layer.new_channel()
+    await channel_layer.group_add("room-1", channel)
+    await channel_layer.group_send("room-1", {"type": "message.1"})
+    await channel_layer.group_send("room-1", {"type": "message.2"})
+
+    assert channel in channel_layer.channels
+    assert "room-1" in channel_layer.groups
+
+    await channel_layer.clean_channel(channel)
+
+    assert channel not in channel_layer.channels
+    assert "room-1" not in channel_layer.groups
+
+
+@pytest.mark.asyncio
+async def test_expired_groups_remove_empty_group_dicts():
+    """
+    Tests that _clean_expired deletes empty group dicts after all members expire.
+    """
+    channel_layer = InMemoryChannelLayer(expiry=0.1, group_expiry=0)
+    channel = await channel_layer.new_channel()
+    await channel_layer.group_add("ephemeral-room", channel)
+    # Backdate timestamp so group membership is expired
+    channel_layer.groups["ephemeral-room"][channel] -= 10
+    channel_layer._clean_expired()
+    assert channel_layer.groups == {}
