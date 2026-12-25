@@ -23,6 +23,8 @@ These projects from the community are developed on top of Channels:
 * types-channels_, type stubs for Channels from the `Python typeshed project`_.
   These stubs provide type checking support for mypy, PyCharm, and other type checkers.
 * django-channels-more-than-present_,  is a Django app which adds "rooms" and presence notification capability.
+* mqttasgi_, an MQTT protocol server and matching consumer class for Channels, with support for the Django ORM
+  and channel layers.
 
 If you'd like to add your project, please submit a PR with a link and brief description.
 
@@ -45,3 +47,4 @@ If you'd like to add your project, please submit a PR with a link and brief desc
 .. _QueryStringSimpleJWTAuthTokenMiddleware: https://github.com/YegorDB/django-channels-auth-token-middlewares/tree/master/tutorial/drf#querystringsimplejwtauthtokenmiddleware
 .. _types-channels: https://pypi.org/project/types-channels/
 .. _Python typeshed project: https://github.com/python/typeshed
+.. _mqttasgi: https://github.com/sivulich/mqttasgi
