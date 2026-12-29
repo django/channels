@@ -1,4 +1,7 @@
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 from asgiref.sync import async_to_sync
 
@@ -128,7 +131,12 @@ class JsonWebsocketConsumer(WebsocketConsumer):
 
     def receive(self, text_data=None, bytes_data=None, **kwargs):
         if text_data:
-            self.receive_json(self.decode_json(text_data), **kwargs)
+            try:
+                content = self.decode_json(text_data)
+            except json.JSONDecodeError:
+                logger.warning("Ignoring malformed JSON WebSocket frame.")
+                return
+            self.receive_json(content, **kwargs)
         else:
             raise ValueError("No text section for incoming WebSocket frame!")
 
@@ -267,7 +275,12 @@ class AsyncJsonWebsocketConsumer(AsyncWebsocketConsumer):
 
     async def receive(self, text_data=None, bytes_data=None, **kwargs):
         if text_data:
-            await self.receive_json(await self.decode_json(text_data), **kwargs)
+            try:
+                content = await self.decode_json(text_data)
+            except json.JSONDecodeError:
+                logger.warning("Ignoring malformed JSON WebSocket frame.")
+                return
+            await self.receive_json(content, **kwargs)
         else:
             raise ValueError("No text section for incoming WebSocket frame!")
 
