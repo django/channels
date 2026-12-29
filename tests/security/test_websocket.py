@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from channels.generic.websocket import AsyncWebsocketConsumer
@@ -91,3 +93,36 @@ async def test_origin_validator():
     connected, _ = await communicator.connect()
     assert not connected
     await communicator.disconnect()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.asyncio
+async def test_origin_validator_logs_denied_connections(caplog):
+    application = OriginValidator(AsyncWebsocketConsumer(), ["allowed-domain.com"])
+
+    with caplog.at_level(logging.WARNING, logger="channels.security.websocket"):
+        communicator = WebsocketCommunicator(
+            application, "/", headers=[(b"origin", b"http://bad-domain.com")]
+        )
+        connected, _ = await communicator.connect()
+        assert not connected
+        await communicator.disconnect()
+
+        communicator = WebsocketCommunicator(application, "/", headers=[])
+        connected, _ = await communicator.connect()
+        assert not connected
+        await communicator.disconnect()
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("bad-domain.com" in message for message in messages)
+    assert any("missing" in message.lower() for message in messages)
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="channels.security.websocket"):
+        communicator = WebsocketCommunicator(
+            application, "/", headers=[(b"origin", b"http://allowed-domain.com")]
+        )
+        connected, _ = await communicator.connect()
+        assert connected
+        await communicator.disconnect()
+    assert caplog.records == []

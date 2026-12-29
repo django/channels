@@ -1,9 +1,12 @@
+import logging
 from urllib.parse import urlparse
 
 from django.conf import settings
 from django.http.request import is_same_domain
 
 from ..generic.websocket import AsyncWebsocketConsumer
+
+logger = logging.getLogger(__name__)
 
 
 class OriginValidator:
@@ -36,6 +39,13 @@ class OriginValidator:
             # Pass control to the application
             return await self.application(scope, receive, send)
         else:
+            if parsed_origin is None:
+                logger.warning("WebSocket connection denied: missing Origin header.")
+            else:
+                logger.warning(
+                    "WebSocket connection denied: invalid Origin header %r.",
+                    parsed_origin.geturl(),
+                )
             # Deny the connection
             denier = WebsocketDenier()
             return await denier(scope, receive, send)
