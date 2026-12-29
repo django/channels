@@ -536,3 +536,43 @@ async def test_websocket_receive_with_none_text():
     assert response["text"] == "Received text: Hello, world!"
 
     await communicator.disconnect()
+
+
+@pytest.mark.asyncio
+async def test_json_websocket_consumer_ignores_invalid_json():
+    """Malformed JSON should be logged and ignored instead of crashing JsonWebsocketConsumer."""
+    received = []
+
+    class TestConsumer(JsonWebsocketConsumer):
+        def receive_json(self, content, **kwargs):
+            received.append(content)
+            self.send_json(content)
+
+    communicator = WebsocketCommunicator(TestConsumer.as_asgi(), "/testws/")
+    connected, _ = await communicator.connect()
+    assert connected
+    await communicator.send_to(text_data="{not valid json")
+    await communicator.send_json_to({"ok": True})
+    assert await communicator.receive_json_from() == {"ok": True}
+    assert received == [{"ok": True}]
+    await communicator.disconnect()
+
+
+@pytest.mark.asyncio
+async def test_async_json_websocket_consumer_ignores_invalid_json():
+    """Malformed JSON should be logged and ignored instead of crashing AsyncJsonWebsocketConsumer."""
+    received = []
+
+    class TestConsumer(AsyncJsonWebsocketConsumer):
+        async def receive_json(self, content, **kwargs):
+            received.append(content)
+            await self.send_json(content)
+
+    communicator = WebsocketCommunicator(TestConsumer.as_asgi(), "/testws/")
+    connected, _ = await communicator.connect()
+    assert connected
+    await communicator.send_to(text_data="{not valid json")
+    await communicator.send_json_to({"ok": True})
+    assert await communicator.receive_json_from() == {"ok": True}
+    assert received == [{"ok": True}]
+    await communicator.disconnect()
